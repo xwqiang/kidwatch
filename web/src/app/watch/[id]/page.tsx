@@ -75,7 +75,7 @@ export default function WatchPlayerPage() {
       </Link>
 
       <VideoPlayer
-        src={video.playUrl}
+        src={`/api/videos/${video.id}/stream`}
         title={video.title}
         poster={video.coverUrl}
       />

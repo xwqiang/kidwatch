@@ -1,47 +1,48 @@
-# Azure 生产部署指南
+# Azure 虚拟机部署指南（Docker Compose）
 
-## 服务器环境
+本指南适用于在 **Azure VM**（或任意 Linux 主机）上用 Docker Compose 部署 KidWatch。数据为容器卷内的 **SQLite**，无需独立数据库服务。
 
-| 项目 | 值 |
-|------|-----|
-| 主机 | `azure`（20.205.22.233） |
-| 部署目录 | `/data/kidwatch` |
-| Web 端口 | **3001**（3000 已被 new-api 占用） |
-| 数据库 | Docker 容器 `kidwatch-db`，仅本机 5432 |
+PaaS 方案见 [Azure Web App 部署](azure-webapp.md)。
+
+## 环境假设
+
+| 项目 | 建议值 |
+|------|--------|
+| 主机 | 可通过 SSH 访问的 Linux VM |
+| 部署目录 | `/data/kidwatch`（可用环境变量覆盖） |
+| Web 端口 | 宿主机 `3001` → 容器 `3000` |
+| 数据库 | SQLite 文件，Compose volume `kidwatch_data` → `/data` |
 
 ## 首次部署
 
-### 1. 本地同步代码
+### 1. 同步代码
 
 ```bash
 ./scripts/sync.sh
+./scripts/sync.sh --dry-run
+REMOTE_HOST=my-vm REMOTE_PATH=/opt/kidwatch ./scripts/sync.sh
 ```
 
-### 2. SSH 到服务器配置环境
+### 2. 配置环境
 
 ```bash
 ssh azure
 cd /data/kidwatch
 
-# 创建生产环境配置
-cp .env.production.example .env
 cp web/.env.production.example web/.env
-
-# 编辑配置（必须修改密码和密钥！）
-nano .env          # 数据库密码
-nano web/.env      # SESSION_SECRET、API 地址
+nano web/.env   # 修改 SESSION_SECRET、NEXT_PUBLIC_API_URL
 ```
 
-两处密码需保持一致。`web/.env` 中需要修改的项：
+示例：
 
 ```bash
-POSTGRES_PASSWORD=<强密码>
-SESSION_SECRET=<openssl rand -hex 32 生成>
+DATABASE_URL="file:/data/kidwatch.db"
+SESSION_SECRET=<openssl rand -hex 32>
+NEXT_PUBLIC_API_URL="http://<你的公网IP或域名>:3001"
+COOKIE_SECURE="false"   # 已配置 HTTPS 则改为 true
 ```
 
-同时更新 `docker-compose.yml` 顶层的 `POSTGRES_PASSWORD` 环境变量，保持与 `.env` 一致。
-
-### 3. 启动服务
+### 3. 启动
 
 ```bash
 chmod +x scripts/deploy.sh
@@ -50,47 +51,45 @@ chmod +x scripts/deploy.sh
 
 ### 4. 验证
 
-- 家长后台：http://20.205.22.233:3001/admin
-- 儿童端：http://20.205.22.233:3001/watch
+- 家长后台：`http://<host>:3001/admin`
+- 儿童端：`http://<host>:3001/watch`
 
 ## 日常更新
 
 ```bash
-# 本地
 ./scripts/sync.sh
-
-# 服务器
 ssh azure 'cd /data/kidwatch && ./scripts/deploy.sh'
 ```
 
 ## 常用命令
 
 ```bash
-./scripts/deploy.sh --status   # 查看容器状态
-./scripts/deploy.sh --logs     # 查看 Web 日志
-./scripts/deploy.sh --stop     # 停止服务
-./scripts/deploy.sh --build    # 仅重新构建镜像
-```
-
-## 端口说明
-
-```
-3000  → new-api（已有，不可占用）
-3001  → KidWatch Web（本服务）
-5432  → KidWatch PostgreSQL（仅 127.0.0.1，不暴露公网）
+./scripts/deploy.sh --status
+./scripts/deploy.sh --logs
+./scripts/deploy.sh --stop
+./scripts/deploy.sh --build
 ```
 
 ## 安全建议
 
-1. **修改默认密码** — `POSTGRES_PASSWORD` 和 `SESSION_SECRET` 必须更换
-2. **数据库不暴露公网** — docker-compose 已绑定 `127.0.0.1:5432`
-3. **Azure NSG** — 在 Azure 网络安全组中仅开放必要端口（22, 3001）
+1. 更换 `SESSION_SECRET`
+2. 网络安全组仅开放必要端口；生产建议 HTTPS
+3. 定期备份 Docker volume（内含 SQLite 文件）
+4. 不要把真实密钥提交到 Git
 
-## 本地开发 vs 生产
+备份 volume 示例：
 
-| | 本地开发 | Azure 生产 |
+```bash
+sudo docker run --rm -v kidwatch_data:/data -v "$(pwd)":/backup alpine \
+  tar czf /backup/kidwatch-data.tgz -C /data .
+```
+
+## 与 Azure Web App 的选择
+
+| | Azure Web App | 本方案（VM + Compose） |
 |---|---|---|
-| Compose 文件 | `docker-compose.dev.yml` | `docker-compose.yml` |
-| Web 端口 | 3000（npm run dev） | 3001（Docker） |
-| 环境配置 | `web/.env.example` | `web/.env.production.example` |
-| Cookie Secure | false | false |
+| 运维 | 托管 + Actions 推镜像 | 自管 VM / SSH |
+| 数据 | 挂载 Azure Files 到 `/data` | Docker named volume |
+| 费用 | App Service（+ 可选 Files） | 一台 VM |
+
+CI/CD：见 [azure-webapp.md](azure-webapp.md) 与 `.github/workflows/deploy-azure.yml`。

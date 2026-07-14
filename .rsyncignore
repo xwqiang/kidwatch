@@ -27,6 +27,7 @@ web/.env
 # Database
 *.db
 *.db-journal
+web/data/
 
 # IDE
 .idea/

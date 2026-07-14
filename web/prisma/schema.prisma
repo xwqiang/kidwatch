@@ -4,7 +4,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
 }
 
 /// 家庭账户 — 账户名 + 密码登录，独立家长密码进入管理

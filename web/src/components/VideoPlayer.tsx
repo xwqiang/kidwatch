@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type VideoPlayerProps = {
   src: string;
@@ -23,28 +17,26 @@ function formatTime(seconds: number): string {
 
 export function VideoPlayer({ src, title, poster }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [mediaSrc, setMediaSrc] = useState<string | undefined>();
   const [playing, setPlaying] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [seeking, setSeeking] = useState(false);
+  const [error, setError] = useState("");
 
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
-  // 必须先设 no-referrer，再挂 src，否则首请求仍可能带 KidWatch Referer 被 CDN 拒绝
-  useLayoutEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.setAttribute("referrerpolicy", "no-referrer");
-    setMediaSrc(src);
+  useEffect(() => {
+    setError("");
+    setCurrentTime(0);
+    setDuration(0);
+    setPlaying(true);
   }, [src]);
 
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
-      void video.play();
-      setPlaying(true);
+      void video.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
     } else {
       video.pause();
       setPlaying(false);
@@ -73,12 +65,14 @@ export function VideoPlayer({ src, title, poster }: VideoPlayerProps) {
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
     const onLoadedMetadata = () => setDuration(video.duration || 0);
+    const onError = () => setError("视频加载失败，请重新导入后再试");
 
     video.addEventListener("timeupdate", onTimeUpdate);
     video.addEventListener("durationchange", onDurationChange);
     video.addEventListener("loadedmetadata", onLoadedMetadata);
     video.addEventListener("play", onPlay);
     video.addEventListener("pause", onPause);
+    video.addEventListener("error", onError);
 
     return () => {
       video.removeEventListener("timeupdate", onTimeUpdate);
@@ -86,21 +80,28 @@ export function VideoPlayer({ src, title, poster }: VideoPlayerProps) {
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
       video.removeEventListener("play", onPlay);
       video.removeEventListener("pause", onPause);
+      video.removeEventListener("error", onError);
     };
-  }, [seeking, mediaSrc]);
+  }, [seeking, src]);
 
   return (
     <div className="flex h-screen flex-col bg-black">
       <div className="relative min-h-0 flex-1">
         <video
+          key={src}
           ref={videoRef}
-          src={mediaSrc}
+          src={src}
           poster={poster ?? undefined}
           autoPlay
           playsInline
           className="h-full w-full object-contain"
           onClick={togglePlay}
         />
+        {error && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/60 px-6 text-center text-sm text-white">
+            {error}
+          </div>
+        )}
       </div>
 
       <div className="shrink-0 border-t border-white/10 bg-black/90 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
