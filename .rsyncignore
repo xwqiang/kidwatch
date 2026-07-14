@@ -1,0 +1,48 @@
+# rsync 同步排除规则（基于 .gitignore 扩展）
+
+# Git
+.git/
+.gitignore
+
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build
+.next/
+out/
+dist/
+build/
+*.xcuserstate
+DerivedData/
+
+# Env & secrets
+.env
+.env.*
+web/.env
+*.pem
+*.key
+
+# Database
+*.db
+*.db-journal
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.cursor/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Sync script itself doesn't need to sync temp files
+*.tmp
+*.bak

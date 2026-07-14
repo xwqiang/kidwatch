@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kidwatch-db-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kidwatch
+      POSTGRES_PASSWORD: kidwatch
+      POSTGRES_DB: kidwatch
+    ports:
+      - "5432:5432"
+    volumes:
+      - kidwatch_pgdata_dev:/var/lib/postgresql/data
+
+volumes:
+  kidwatch_pgdata_dev:

@@ -1,0 +1,74 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// 家庭账户 — 账户名 + 密码登录，独立家长密码进入管理
+model Family {
+  id                 String   @id @default(cuid())
+  username           String   @unique
+  passwordHash       String
+  parentPasswordHash String
+  name               String   @default("我的家庭")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  douyinAccounts DouyinAccount[]
+  videos         Video[]
+}
+
+/// 绑定的抖音账号（Cookie 持久化，一个家庭可绑定多个）
+model DouyinAccount {
+  id        String   @id @default(cuid())
+  familyId  String
+  douyinUid String
+  cookie    String
+  nickname  String?
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, douyinUid])
+  @@index([familyId])
+}
+
+/// 家长发布的视频
+model Video {
+  id          String      @id @default(cuid())
+  familyId    String
+  awemeId     String?
+  title       String
+  coverUrl    String?
+  sourceUrl   String
+  playUrl     String
+  platform    Platform
+  duration    Int?
+  status      VideoStatus @default(PUBLISHED)
+  sortOrder   Int         @default(0)
+  publishedAt DateTime    @default(now())
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, awemeId])
+  @@index([familyId, status])
+}
+
+enum Platform {
+  DOUYIN
+  XIAOHONGSHU
+  OTHER
+}
+
+enum VideoStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}

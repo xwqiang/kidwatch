@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "KidWatch 抖音 Cookie 助手",
+  "version": "1.0.0",
+  "description": "在 douyin.com 登录后，一键复制 Cookie 到 KidWatch",
+  "permissions": ["cookies", "clipboardWrite"],
+  "host_permissions": ["*://*.douyin.com/*", "*://*.snssdk.com/*"],
+  "action": {
+    "default_title": "复制抖音 Cookie",
+    "default_popup": "popup.html"
+  },
+  "icons": {
+    "128": "icon.svg"
+  }
+}
