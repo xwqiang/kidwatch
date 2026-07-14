@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 type VideoPlayerProps = {
   src: string;
@@ -17,12 +23,21 @@ function formatTime(seconds: number): string {
 
 export function VideoPlayer({ src, title, poster }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [mediaSrc, setMediaSrc] = useState<string | undefined>();
   const [playing, setPlaying] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [seeking, setSeeking] = useState(false);
 
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+
+  // 必须先设 no-referrer，再挂 src，否则首请求仍可能带 KidWatch Referer 被 CDN 拒绝
+  useLayoutEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.setAttribute("referrerpolicy", "no-referrer");
+    setMediaSrc(src);
+  }, [src]);
 
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
@@ -72,14 +87,14 @@ export function VideoPlayer({ src, title, poster }: VideoPlayerProps) {
       video.removeEventListener("play", onPlay);
       video.removeEventListener("pause", onPause);
     };
-  }, [seeking, src]);
+  }, [seeking, mediaSrc]);
 
   return (
     <div className="flex h-screen flex-col bg-black">
       <div className="relative min-h-0 flex-1">
         <video
           ref={videoRef}
-          src={src}
+          src={mediaSrc}
           poster={poster ?? undefined}
           autoPlay
           playsInline
